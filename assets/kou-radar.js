@@ -156,6 +156,25 @@ function render(ctx){
  $("krBandLaterCoverage").textContent=later.coverage+"% data";
  $("krTrendDetail").textContent=t.details;
  $("krDetails").innerHTML=details("0–7 dagen",near)+details("8–14 dagen",later);
+ // Separate emerging signals from the aggregate score; never combine unrelated members into a scenario.
+ let emerging=$("krEmerging");
+ if(!emerging){emerging=document.createElement("section");emerging.id="krEmerging";emerging.style.cssText="margin-top:1rem;padding:1rem;border:1px solid currentColor;border-radius:12px";card.appendChild(emerging);}
+ const daily=ctx?.forecast?.daily||{}, ed=ctx?.ensemble?.daily||{}, dates=(daily.time||[]).slice(7,14);
+ const keys=Object.keys(ed).filter(k=>/^temperature_2m_min_member/.test(k));
+ const rows=dates.map((day,i)=>{
+   const j=(ed.time||[]).indexOf(day), vals=j<0?[]:keys.map(k=>ed[k]?.[j]).filter(isnum);
+   return {day,share:vals.length>=5?vals.filter(v=>v<0).length/vals.length:null,n:vals.length,
+     min:vals.length>=5?Math.min(...vals):null,dir:daily.wind_direction_10m_dominant?.[i+7]};
+ });
+ const valid=rows.filter(x=>isnum(x.share)), peak=valid.reduce((a,b)=>!a||b.share>a.share?b:a,null);
+ const cold=valid.length?Math.min(...valid.map(x=>x.min)):null;
+ const windKnown=rows.filter(x=>isnum(x.dir)).length;
+ const lines=["Opkomende wintersignalen · dag 8–14",
+   peak?"Hoogste aandeel ensembleleden met nachtvorst: "+Math.round(peak.share*100)+"% op "+peak.day+" ("+peak.n+" leden).":"Ensemble-vorstsignaal: onvoldoende gegevens.",
+   isnum(cold)?"Laagste minimum in beschikbare ensembleleden: "+fmt(cold)+" °C.":"Koud ensemble-alternatief: onbekend.",
+   windKnown>=5?"Oostelijke wind in hoofdmodel: "+later.east+" dagen; langste reeks "+later.longest+" dagen.":"Oostelijke wind: onvoldoende hoofdmodeldata.",
+   "Ensemble-aandelen zijn geen gekalibreerde kansen. Wind en vorst zijn hier afzonderlijke signalen; een gezamenlijk koud scenario is niet vastgesteld."];
+ emerging.replaceChildren(...lines.map((line,i)=>{const el=document.createElement(i===0?"h3":"p");el.textContent=line;return el;}));
  const qualities=["0–7 dagen "+near.quality+" ("+near.coverage+"%)","8–14 dagen "+later.quality+" ("+later.coverage+"%)"];
  const jet=ctx?.snapshot?.upper_air?"250 hPa-wind: model aanwezig":"250 hPa-wind: ontbreekt";
  const polar=ctx?.snapshot?.vortex?"Poolwervel: modelaanwijzing aanwezig":"Poolwervel: ontbreekt";
