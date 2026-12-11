@@ -8,7 +8,7 @@ on:
     - cron: '23 5,11,17,23 * * *' # Vier pogingen per dag om tijdelijke bronstoringen op te vangen
 
 permissions:
-  contents: read
+  contents: write
   actions: read
   pages: write
   id-token: write
@@ -129,6 +129,24 @@ jobs:
       - name: Website publiceren
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Spiegel gepubliceerde snapshot naar leesbare databranch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m json.tool dist/data/latest.json >/dev/null
+          python -m json.tool dist/data/winterlab-history.json >/dev/null
+          export SNAPSHOT_DIR="$RUNNER_TEMP/winterradar-snapshot"
+          mkdir -p "$SNAPSHOT_DIR/data"
+          cp dist/data/latest.json dist/data/winterlab-history.json "$SNAPSHOT_DIR/data/"
+          cd "$SNAPSHOT_DIR"
+          git init -b winterradar-data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git config http.https://github.com/.extraheader "$(git -C "$GITHUB_WORKSPACE" config --get http.https://github.com/.extraheader)"
+          git add data
+          git commit -m "Published snapshot ${GITHUB_RUN_ID}"
+          git push --force origin HEAD:refs/heads/winterradar-data
       - name: Datakwaliteit controleren
         if: steps.reuse.outputs.ready != 'true'
         shell: bash
