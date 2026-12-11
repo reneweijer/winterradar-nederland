@@ -12,7 +12,7 @@ for(const [location,forecast,ensemble] of [["debilt",d.forecast,d.ensemble],["ma
  const ctx={forecast,ensemble,snow:d.snow,indices:d.indices,snapshot:d,location};
  const near=engine.compute(ctx,"near",start),later=engine.compute(ctx,"later",start);
  for(const x of [near,later]){assert.ok(x.score===null||(x.score>=0&&x.score<=100));assert.ok(x.coverage>=0&&x.coverage<=100);}
- locations[location]={near,later,dates:forecast?.daily?.time||[]};
+ locations[location]={near,later,trends:{near:engine.trend(ctx,"near",near),later:engine.trend(ctx,"later",later)},dates:forecast?.daily?.time||[]};
 }
 d.kou_radar={schema:1,collected_at:d.collected_at,reference_date:start,engine_sha256:crypto.createHash("sha256").update(code).digest("hex"),locations};
 fs.writeFileSync(path,JSON.stringify(d));
