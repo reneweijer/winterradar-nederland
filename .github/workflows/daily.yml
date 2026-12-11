@@ -105,6 +105,8 @@ jobs:
         with:
           path: data/last_good.json
           key: winterradar-sources-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Bereken centrale KouRadar-scores
+        run: node scripts/publish_kou_radar.cjs
       - name: Websitebestanden samenstellen
         shell: bash
         run: |
