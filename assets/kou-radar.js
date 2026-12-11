@@ -111,6 +111,7 @@ function trend(ctx,windowKey,current){
  const previousStart=old.forecast?.daily?.time?.[0];
  if(!previousStart || !/^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(previousStart))
   return {label:"Geen vergelijking",details:"De vorige modelrun heeft geen geldige begindatum."};
+ if(previousStart!==(ctx.forecast?.daily?.time?.[0]))return {label:"Geen vergelijking",details:"Voorspellingsvensters zijn verschoven; geen gelijkwaardige trend."};
  const past=compute({forecast:old.forecast,ensemble:old.ensemble,snow:old.snow,indices:old.indices,
    snapshot:{outlook:old.outlook,europe:old.europe,source_status:old.source_status}},windowKey,previousStart);
  if(!isnum(past.score))return {label:"Geen vergelijking",details:"Vorige modelrun bevat onvoldoende overeenkomende gegevens."};
@@ -137,7 +138,7 @@ function render(ctx){
  const bothMissing=usable.length===0;
  const label=scoreName(value);
  const period=active?.window==="later"?"8–14 dagen":"0–7 dagen";
- const t=active&&!stored?trend(ctx,active.window,active):{label:"Geen trend",details:"Nog geen vergelijkbare modelgegevens."};
+ const t=active&&stored?(stored.trends?.[active.window]||{label:"Geen vergelijking",details:"Geen vergelijkbare centrale trend beschikbaar."}):active?trend(ctx,active.window,active):{label:"Geen trend",details:"Nog geen vergelijkbare modelgegevens."};
  $("krValue").textContent=fn(value);
  $("krArcFill").setAttribute("stroke-dasharray",(isnum(value)?value:0)+" 100");
  $("krResult").textContent=label;
@@ -160,7 +161,7 @@ function render(ctx){
  $("krDetails").innerHTML=details("0–7 dagen",near)+details("8–14 dagen",later);
  // Separate emerging signals from the aggregate score; never combine unrelated members into a scenario.
  let emerging=$("krEmerging");
- if(!emerging){emerging=document.createElement("section");emerging.id="krEmerging";emerging.style.cssText="margin-top:1rem;padding:1rem;border:1px solid currentColor;border-radius:12px";card.appendChild(emerging);}
+ if(!emerging){emerging=document.createElement("details");emerging.id="krEmerging";emerging.style.cssText="margin-top:1rem;padding:1rem;border:1px solid currentColor;border-radius:12px";card.appendChild(emerging);}
  const daily=(stored?(ctx.location==="maarssen"?ctx.snapshot.forecast_maarssen:ctx.snapshot.forecast):ctx?.forecast)?.daily||{}, ed=(stored?(ctx.location==="maarssen"?ctx.snapshot.ensemble_snow_maarssen:ctx.snapshot.ensemble):ctx?.ensemble)?.daily||{}, dates=(daily.time||[]).slice(7,14);
  const keys=Object.keys(ed).filter(k=>/^temperature_2m_min_member/.test(k));
  const rows=dates.map((day,i)=>{
@@ -176,7 +177,7 @@ function render(ctx){
    isnum(cold)?"Laagste minimum in beschikbare ensembleleden: "+fmt(cold)+" °C.":"Koud ensemble-alternatief: onbekend.",
    windKnown>=5?"Oostelijke wind in hoofdmodel: "+later.east+" dagen; langste reeks "+later.longest+" dagen.":"Oostelijke wind: onvoldoende hoofdmodeldata.",
    "Ensemble-aandelen zijn geen gekalibreerde kansen. Wind en vorst zijn hier afzonderlijke signalen; een gezamenlijk koud scenario is niet vastgesteld."];
- emerging.replaceChildren(...lines.map((line,i)=>{const el=document.createElement(i===0?"h3":"p");el.textContent=line;return el;}));
+ emerging.replaceChildren(...lines.map((line,i)=>{const el=document.createElement(i===0?"summary":"p");el.textContent=line;return el;}));
  const qualities=["0–7 dagen "+near.quality+" ("+near.coverage+"%)","8–14 dagen "+later.quality+" ("+later.coverage+"%)"];
  const jet=ctx?.snapshot?.upper_air?"250 hPa-wind: model aanwezig":"250 hPa-wind: ontbreekt";
  const polar=ctx?.snapshot?.vortex?"Poolwervel: modelaanwijzing aanwezig":"Poolwervel: ontbreekt";
