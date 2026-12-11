@@ -127,7 +127,9 @@ function details(head,record){
 }
 function render(ctx){
  const card=$("krPanel");if(!card)return;
- const near=compute(ctx,"near"),later=compute(ctx,"later");
+ const central=ctx?.snapshot?.kou_radar;
+ const stored=central?.collected_at===ctx?.snapshot?.collected_at?central?.locations?.[ctx.location]:null;
+ const near=stored?.near||compute(ctx,"near"),later=stored?.later||compute(ctx,"later");
  const usable=[near,later].filter(x=>isnum(x.score));
  // The primary dial always prioritizes the near-term window, not the highest of two periods.
  const active=isnum(near.score)?near:(isnum(later.score)?later:null);
@@ -135,7 +137,7 @@ function render(ctx){
  const bothMissing=usable.length===0;
  const label=scoreName(value);
  const period=active?.window==="later"?"8–14 dagen":"0–7 dagen";
- const t=active?trend(ctx,active.window,active):{label:"Geen trend",details:"Nog geen vergelijkbare modelgegevens."};
+ const t=active&&!stored?trend(ctx,active.window,active):{label:"Geen trend",details:"Nog geen vergelijkbare modelgegevens."};
  $("krValue").textContent=fn(value);
  $("krArcFill").setAttribute("stroke-dasharray",(isnum(value)?value:0)+" 100");
  $("krResult").textContent=label;
@@ -159,7 +161,7 @@ function render(ctx){
  // Separate emerging signals from the aggregate score; never combine unrelated members into a scenario.
  let emerging=$("krEmerging");
  if(!emerging){emerging=document.createElement("section");emerging.id="krEmerging";emerging.style.cssText="margin-top:1rem;padding:1rem;border:1px solid currentColor;border-radius:12px";card.appendChild(emerging);}
- const daily=ctx?.forecast?.daily||{}, ed=ctx?.ensemble?.daily||{}, dates=(daily.time||[]).slice(7,14);
+ const daily=(stored?(ctx.location==="maarssen"?ctx.snapshot.forecast_maarssen:ctx.snapshot.forecast):ctx?.forecast)?.daily||{}, ed=(stored?(ctx.location==="maarssen"?ctx.snapshot.ensemble_snow_maarssen:ctx.snapshot.ensemble):ctx?.ensemble)?.daily||{}, dates=(daily.time||[]).slice(7,14);
  const keys=Object.keys(ed).filter(k=>/^temperature_2m_min_member/.test(k));
  const rows=dates.map((day,i)=>{
    const j=(ed.time||[]).indexOf(day), vals=j<0?[]:keys.map(k=>ed[k]?.[j]).filter(isnum);
@@ -179,7 +181,7 @@ function render(ctx){
  const jet=ctx?.snapshot?.upper_air?"250 hPa-wind: model aanwezig":"250 hPa-wind: ontbreekt";
  const polar=ctx?.snapshot?.vortex?"Poolwervel: modelaanwijzing aanwezig":"Poolwervel: ontbreekt";
  $("krMethod").textContent="Datadekking: "+qualities.join(" · ")+". Jetstroom en poolwervel zijn contextsignalen en tellen niet mee als losse windsnelheid: "+jet+"; "+polar+". De score is een experimentele aanwijzing, geen % vorstkans en geen seizoensvoorspelling.";
- $("krMode").textContent=active?active.snapshotOnly?"Korte regionale steekproef":"Modelberekeningen":"Onvoldoende brondata";
+ $("krMode").textContent=stored?"Centrale snapshot · "+central.reference_date:active?active.snapshotOnly?"Korte regionale steekproef":"Lokale browserberekening":"Onvoldoende brondata";
 }
 const locations=[
  ["Londen",51.51,-.13],["Oslo",59.91,10.75],["Stockholm",59.33,18.07],["Helsinki",60.17,24.94],
