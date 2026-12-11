@@ -52,8 +52,9 @@ const compareCtx={...ctx,location:"debilt",snapshot:{...ctx.snapshot,previous:pr
 const oldScore=sandbox.window.KouRadar.compute({forecast:yesterdayForecast,ensemble:yesterdayEns,snow,indices,snapshot:{outlook}},"later",oldDates[0]);
 assert.ok(Number.isFinite(oldScore.score),"Yesterday's model must be evaluated on its own reference date");
 const comparison=sandbox.window.KouRadar.trend(compareCtx,"later",later);
-assert.notEqual(comparison.label,"Geen vergelijking","Previous day model must produce a trend");
-assert.ok(["Stabiel","Stijgend","Dalend"].includes(comparison.label));
+assert.equal(comparison.label,"Geen vergelijking","Shifted windows must not produce a comparable trend");
+const same=sandbox.window.KouRadar.trend({...compareCtx,snapshot:{...compareCtx.snapshot,previous:{...prior,forecast,ensemble:ens}}},"later",later);
+assert.ok(["Stabiel","Stijgend","Dalend"].includes(same.label));
 const maarssenCompare=sandbox.window.KouRadar.trend({...compareCtx,location:"maarssen"},"later",later);
 assert.equal(maarssenCompare.label,"Geen vergelijking","Do not compare Maarssen with De Bilt forecast");
 console.log("PASS KouRadar yesterday comparison",comparison.label,comparison.details);
