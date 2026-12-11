@@ -1,0 +1,41 @@
+name: Verify live Winterradar
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 * * * *'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: git merge-base --is-ancestor 981ea80906dca29a1e97c9b8e4769a700bcfb815 HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Verify published page
+        run: |
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const page = await browser.newPage();
+              const response = await page.goto('https://reneweijer.github.io/winterradar-nederland/', {waitUntil:'domcontentloaded'});
+              if (!response || response.status() !== 200) throw Error('HTTP check failed');
+              await page.waitForFunction(() => document.querySelectorAll('#location option').length === 16);
+              const names = await page.locator('#location option').allTextContents();
+              if (!names.some(n => /reykjav[ií]k/i.test(n))) throw Error('Reykjavik missing');
+              await page.locator('[data-tab="atmosfeer"]:visible').first().click();
+              await page.locator('#atmosfeer #wrLiveMap').waitFor({state:'visible'});
+              const src = await page.locator('#wrLiveMap').getAttribute('src');
+              if (!src || !src.includes('embed.windy.com')) throw Error('Existing map embed missing');
+              console.log('Verified HTTP 200, 16 locations including Reykjavik, and visible existing atmosphere map iframe:', names);
+            } finally { await browser.close(); }
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
